@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#142457">
-<title>鲸小仆 · 电子宠物 2.0</title>
+<title>鲸小仆 · 动态桌宠 3.0</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -22,13 +22,11 @@
     padding-bottom: env(safe-area-inset-bottom);
     overflow: hidden; transition: background 1s ease;
   }
-  /* 昼夜主题 */
   #app.theme-day { background: radial-gradient(circle at 50% 20%, #3b6ec7 0%, #25458f 48%, #132353 100%); }
   #app.theme-dusk { background: radial-gradient(circle at 50% 22%, #7d5ba6 0%, #3d3a80 48%, #171b45 100%); }
   #app.theme-night { background: radial-gradient(circle at 50% 18%, #243a7a 0%, #121d47 50%, #070b20 100%); }
   #app.sleep-mode { background: radial-gradient(circle at 50% 18%, #1a2858 0%, #0c1330 55%, #040714 100%); }
 
-  /* 背景动态层 */
   .bg-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
   .bg-bubble {
     position: absolute; bottom: -40px; border-radius: 50%;
@@ -62,7 +60,6 @@
   }
   @keyframes sway { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
 
-  /* 顶部 HUD */
   .top-hud {
     position: relative; z-index: 10; width: 95%; max-width: 480px;
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -94,19 +91,19 @@
   }
   .tool-btn:active { transform: scale(.94); background: rgba(255,255,255,.18); }
 
-  /* 舞台 */
   .stage {
     position: relative; z-index: 5; flex: 1; width: 100%; max-width: 520px;
     display: flex; align-items: center; justify-content: center; min-height: 180px;
   }
   .status-chip {
-    position: absolute; top: 4%; left: 50%; transform: translateX(-50%);
+    position: absolute; top: 3%; left: 50%; transform: translateX(-50%);
     padding: 4px 12px; border-radius: 99px; font-size: 11px; font-weight: 600;
-    background: rgba(9,18,48,.55); border: 1px solid rgba(140,200,255,.22);
+    background: rgba(9,18,48,.58); border: 1px solid rgba(140,200,255,.24);
     color: #cfe8ff; white-space: nowrap; z-index: 4; backdrop-filter: blur(6px);
+    max-width: 92%; overflow: hidden; text-overflow: ellipsis;
   }
   .bubble {
-    position: absolute; top: 12%; left: 50%; transform: translateX(-50%) translateY(6px);
+    position: absolute; top: 11%; left: 50%; transform: translateX(-50%) translateY(6px);
     max-width: 84%; padding: 9px 14px; border-radius: 16px;
     background: rgba(255,255,255,.95); color: #1c2b5e;
     font-size: 13px; font-weight: 600; text-align: center; line-height: 1.4;
@@ -116,14 +113,14 @@
   .bubble.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
   .pet-wrap {
-    position: relative; width: min(74vw, 320px); aspect-ratio: 1 / 1;
+    position: relative; width: min(76vw, 330px); aspect-ratio: 1 / 1;
     display: flex; align-items: center; justify-content: center;
     cursor: grab; touch-action: none; transition: transform .22s cubic-bezier(.22,1.2,.36,1);
     z-index: 5;
   }
   .pet-wrap:active { cursor: grabbing; }
   .pet-shadow {
-    position: absolute; bottom: 6%; width: 56%; height: 12%; border-radius: 50%;
+    position: absolute; bottom: 5%; width: 56%; height: 11%; border-radius: 50%;
     background: radial-gradient(ellipse, rgba(0,8,30,.55), transparent 70%);
     filter: blur(4px); animation: shadowPulse 2.8s ease-in-out infinite; pointer-events: none;
   }
@@ -131,12 +128,23 @@
     0%,100% { transform: scale(1); opacity: .8; }
     50% { transform: scale(.86); opacity: .55; }
   }
-  .pet-img {
-    width: 100%; height: 100%; object-fit: contain; pointer-events: none;
-    filter: drop-shadow(0 14px 26px rgba(0,16,50,.58));
-    animation: floaty 2.8s ease-in-out infinite;
+  .pet-img, .pet-video {
+    position: absolute; width: 100%; height: 100%; object-fit: contain;
+    pointer-events: none; filter: drop-shadow(0 14px 26px rgba(0,16,50,.58));
     transition: opacity .16s ease;
   }
+  .pet-img {
+    animation: floaty 2.8s ease-in-out infinite;
+    z-index: 1;
+  }
+  .pet-video {
+    opacity: 0; z-index: 2;
+    border-radius: 18px;
+  }
+  .pet-wrap.video-on .pet-video { opacity: 1; }
+  .pet-wrap.video-on .pet-img { opacity: 0; }
+  .pet-wrap.video-fallback .pet-video { opacity: 0; }
+  .pet-wrap.video-fallback .pet-img { opacity: 1; }
   .pet-wrap.sleeping .pet-img { animation: breathe 3.8s ease-in-out infinite; }
   @keyframes floaty {
     0%,100% { transform: translateY(0) scale(1); }
@@ -146,6 +154,8 @@
     0%,100% { transform: scale(1); }
     50% { transform: scale(1.03); }
   }
+
+  /* 程序化动作 */
   .pet-wrap.shake { animation: shakeAnim .48s ease; }
   @keyframes shakeAnim {
     0%,100% { transform: translateX(0) rotate(0); }
@@ -160,7 +170,27 @@
     50% { transform: rotate(360deg) scale(1.08); }
     100% { transform: rotate(360deg) scale(1); }
   }
-  /* 饰品叠层 */
+  .pet-wrap.squish { animation: squishAnim .4s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes squishAnim {
+    0% { transform: scale(1,1); }
+    35% { transform: scale(1.09,.9); }
+    65% { transform: scale(.95,1.06); }
+    100% { transform: scale(1,1); }
+  }
+  .pet-wrap.hop { animation: hopAnim .56s cubic-bezier(.28,1.4,.5,1); }
+  @keyframes hopAnim {
+    0% { transform: translateY(0) scale(1); }
+    35% { transform: translateY(-24px) scale(1.04,.97); }
+    70% { transform: translateY(2px) scale(.98,1.03); }
+    100% { transform: translateY(0) scale(1); }
+  }
+  .pet-wrap.wiggle { animation: wiggleAnim .55s ease; }
+  @keyframes wiggleAnim {
+    0%,100% { transform: rotate(0); }
+    25% { transform: rotate(-6deg) scale(1.02); }
+    75% { transform: rotate(6deg) scale(1.02); }
+  }
+
   .accessory {
     position: absolute; z-index: 6; pointer-events: none;
     font-size: clamp(22px, 7.5vw, 36px);
@@ -177,7 +207,6 @@
   .acc-glasses { top: 39%; left: 50%; transform: translateX(-50%); font-size: clamp(26px, 8.5vw, 42px); opacity: .92; }
   .acc-star { top: 0%; left: 16%; }
 
-  /* 粒子 */
   .particle {
     position: absolute; font-size: 23px; pointer-events: none; z-index: 9;
     animation: riseFade 1.35s ease-out forwards;
@@ -188,11 +217,10 @@
     100% { opacity: 0; transform: translateY(-95px) scale(1.3) rotate(12deg); }
   }
   .stage-hint {
-    position: absolute; bottom: 2%; left: 50%; transform: translateX(-50%);
-    font-size: 10px; opacity: .45; white-space: nowrap; pointer-events: none; z-index: 3;
+    position: absolute; bottom: 1%; left: 50%; transform: translateX(-50%);
+    font-size: 10px; opacity: .48; white-space: nowrap; pointer-events: none; z-index: 3;
   }
 
-  /* 属性栏 */
   .stats {
     position: relative; z-index: 10; width: 95%; max-width: 480px;
     background: rgba(14,24,60,.62); border: 1px solid rgba(130,190,255,.24);
@@ -207,7 +235,6 @@
   .fill-energy { background: linear-gradient(90deg,#63e6ff,#3b82f6); }
   .stat-num { width: 26px; text-align: right; font-size: 10px; opacity: .85; }
 
-  /* 按钮区 */
   .actions {
     position: relative; z-index: 10; width: 95%; max-width: 480px; margin-top: 8px;
     display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px;
@@ -231,9 +258,8 @@
   }
   .sub-btn:active { background: rgba(255,255,255,.2); }
 
-  /* 聊天 */
   .chat-bar {
-    position: relative; z-index: 10; width: 95%; max-width: 480px; margin: 7px 0 8px;
+    position: relative; z-index: 10; width: 95%; max-width: 480px; margin: 7px 0 4px;
     display: flex; gap: 7px;
   }
   .chat-bar input {
@@ -246,7 +272,11 @@
   }
   .chat-bar button:active { transform: scale(.96); }
 
-  /* 弹窗通用 */
+  .credit-line {
+    position: relative; z-index: 10; font-size: 9px; opacity: .45;
+    margin-bottom: 4px; text-align: center; max-width: 95%;
+  }
+
   .modal-mask {
     position: fixed; inset: 0; background: rgba(4,8,24,.78); z-index: 60;
     display: none; align-items: center; justify-content: center; padding: 16px;
@@ -254,16 +284,16 @@
   }
   .modal-mask.show { display: flex; }
   .modal {
-    width: 100%; max-width: 430px; max-height: 86dvh; overflow: auto;
+    width: 100%; max-width: 440px; max-height: 86dvh; overflow: auto;
     background: #16244f; border: 1px solid rgba(130,190,255,.32);
     border-radius: 20px; padding: 16px; font-size: 13px;
     box-shadow: 0 18px 50px rgba(0,0,0,.5);
   }
-  .modal h3 { margin: 0 0 10px; font-size: 16px; display: flex; justify-content: space-between; align-items: center; }
+  .modal h3 { margin: 0 0 10px; font-size: 16px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .modal p { margin: 5px 0; font-size: 12px; opacity: .82; line-height: 1.5; }
   .modal-close {
     width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(160,210,255,.3);
-    background: rgba(255,255,255,.08); color: #fff; font-size: 15px;
+    background: rgba(255,255,255,.08); color: #fff; font-size: 15px; flex-shrink: 0;
   }
   .modal-btn {
     width: 100%; padding: 11px; border: none; border-radius: 13px; margin-top: 9px;
@@ -271,12 +301,45 @@
   }
   .modal-btn.soft { background: rgba(255,255,255,.12); border: 1px solid rgba(150,205,255,.3); }
   .modal-btn:active { transform: scale(.98); }
-  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
   .tab {
-    flex: 1; padding: 8px 4px; border-radius: 11px; border: 1px solid rgba(140,200,255,.22);
+    flex: 1; min-width: 68px; padding: 7px 4px; border-radius: 11px; border: 1px solid rgba(140,200,255,.22);
     background: rgba(255,255,255,.07); color: #cfe4ff; font-size: 12px; font-weight: 600;
   }
   .tab.active { background: linear-gradient(135deg,#4f8cff,#7c5cff); color: #fff; border-color: transparent; }
+
+  /* 动作库 */
+  .action-tools { display: flex; gap: 6px; margin-bottom: 8px; }
+  .action-search {
+    flex: 1; min-width: 0; border-radius: 11px; border: 1px solid rgba(140,200,255,.3);
+    background: rgba(9,17,44,.75); color: #fff; padding: 8px 10px; font-size: 12px; outline: none;
+  }
+  .action-refresh {
+    border: 1px solid rgba(140,200,255,.3); border-radius: 11px; padding: 0 12px;
+    background: rgba(255,255,255,.1); color: #dff0ff; font-size: 12px; font-weight: 700;
+  }
+  .cat-chips { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; }
+  .chip {
+    flex-shrink: 0; padding: 5px 9px; border-radius: 99px; font-size: 11px; font-weight: 600;
+    border: 1px solid rgba(140,200,255,.22); background: rgba(255,255,255,.07); color: #cfe4ff;
+  }
+  .chip.active { background: linear-gradient(135deg,#4f8cff,#7c5cff); color: #fff; border-color: transparent; }
+  .action-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px;
+  }
+  .action-item {
+    text-align: left; padding: 9px 10px; border-radius: 12px;
+    border: 1px solid rgba(140,200,255,.2); background: rgba(255,255,255,.07);
+    color: #eef6ff; font-size: 12px; font-weight: 600; line-height: 1.3;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .action-item:active { background: rgba(255,255,255,.2); transform: scale(.97); }
+  .action-item.current { border-color: #6ee7ff; background: rgba(110,231,255,.16); }
+  .action-item small { font-size: 10px; opacity: .65; font-weight: 400; }
+  .action-tag {
+    align-self: flex-start; font-size: 9px; padding: 1px 6px; border-radius: 99px;
+    background: rgba(120,190,255,.2); color: #bfe3ff;
+  }
 
   .shop-item {
     display: flex; align-items: center; gap: 10px; padding: 10px;
@@ -294,7 +357,6 @@
   .shop-btn.equipped { background: #38bdf8; color: #03233a; }
   .shop-btn.owned { background: rgba(255,255,255,.18); color: #e5f3ff; }
 
-  /* 小游戏 */
   .game-area {
     position: relative; width: 100%; height: 250px; border-radius: 16px;
     background: radial-gradient(circle at 50% 35%, rgba(70,130,220,.35), rgba(8,16,44,.85));
@@ -318,7 +380,6 @@
   .rps-btn:active { transform: scale(.92); background: rgba(255,255,255,.22); }
   .rps-result { text-align: center; font-size: 14px; font-weight: 700; min-height: 24px; margin: 8px 0; }
 
-  /* 任务 */
   .task-item {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     padding: 9px 10px; background: rgba(255,255,255,.07);
@@ -332,7 +393,6 @@
   .task-btn.done { background: rgba(255,255,255,.16); color: #cfe6ff; }
   .task-btn.claimed { background: rgba(255,255,255,.08); color: rgba(255,255,255,.4); }
 
-  /* 日记 */
   .diary-list { max-height: 45dvh; overflow: auto; }
   .diary-item {
     padding: 8px 10px; border-left: 2px solid rgba(110,200,255,.45);
@@ -341,7 +401,6 @@
   }
   .diary-time { font-size: 10px; opacity: .55; margin-bottom: 2px; }
 
-  /* 升级横幅 */
   .levelup-toast {
     position: fixed; top: 16%; left: 50%; transform: translateX(-50%) scale(.7);
     z-index: 90; padding: 12px 22px; border-radius: 18px; text-align: center;
@@ -355,13 +414,11 @@
 </head>
 <body>
 <div id="app" class="theme-day">
-  <!-- 背景 -->
   <div class="bg-layer" id="bgLayer">
     <div class="moon"></div>
     <div class="seabed"></div>
   </div>
 
-  <!-- 顶部HUD -->
   <div class="top-hud">
     <div class="hud-left">
       <div class="title-row">
@@ -377,19 +434,18 @@
     </div>
   </div>
 
-  <!-- 舞台 -->
   <div class="stage">
-    <div class="status-chip" id="statusChip">心情不错~</div>
+    <div class="status-chip" id="statusChip">正在加载动作库…</div>
     <div class="bubble" id="bubble">主人，今天也请多指教呀~</div>
     <div class="pet-wrap" id="petWrap">
       <div class="pet-shadow"></div>
       <img class="pet-img" id="petImg" alt="鲸小仆">
+      <video class="pet-video" id="petVideo" autoplay loop muted playsinline preload="auto"></video>
       <span class="accessory" id="accessory" style="display:none"></span>
     </div>
-    <div class="stage-hint">点头/尾巴/拖拽/双击都有反应哦</div>
+    <div class="stage-hint">动态视频优先 · 点头/尾巴/拖拽/双击都有反应</div>
   </div>
 
-  <!-- 属性栏 -->
   <div class="stats">
     <div class="stat-row">
       <span class="stat-label">🍚 饱食</span>
@@ -408,7 +464,6 @@
     </div>
   </div>
 
-  <!-- 主操作 -->
   <div class="actions">
     <button class="btn" data-act="pet"><span class="ico">🤲</span>抚摸</button>
     <button class="btn" data-act="feed"><span class="ico">🐟</span>喂食</button>
@@ -417,19 +472,18 @@
     <button class="btn" data-act="sleep"><span class="ico" id="sleepIco">🌙</span><span id="sleepTxt">哄睡</span></button>
   </div>
 
-  <!-- 子操作 -->
   <div class="sub-actions">
+    <button class="sub-btn" id="btnActions">🎬 动作库</button>
     <button class="sub-btn" id="btnShop">🛍️ 小卖部</button>
     <button class="sub-btn" id="btnTask">📋 任务签到</button>
     <button class="sub-btn" id="btnDiary">📖 成长日记</button>
-    <button class="sub-btn" id="btnPoke">👉 戳一戳</button>
   </div>
 
-  <!-- 聊天 -->
   <div class="chat-bar">
     <input id="chatInput" placeholder="和鲸小仆说句话..." maxlength="60">
     <button id="chatSend">发送</button>
   </div>
+  <div class="credit-line">动作素材：dsh-pet by PC2005-cloud · CC BY-NC-SA 4.0 · 非商用 · 署名</div>
 </div>
 
 <div class="levelup-toast" id="levelupToast">🎉 升级啦！</div>
@@ -438,12 +492,28 @@
 <div class="modal-mask" id="modalSettings">
   <div class="modal">
     <h3>⚙️ 设置与立绘 <button class="modal-close" data-close="modalSettings">✕</button></h3>
-    <p>按顺序选 <b>8张图</b>：<br>1害羞 / 2开心 / 3无语 / 4受惊 / 5委屈 / 6大哭 / 7生闷气 / 8睡觉</p>
-    <p>图片会自动压缩保存在本机，下次打开无需重选。</p>
+    <p><b>动态动作已自动联网加载</b>：来自开源项目 <code>PC2005-cloud/dsh-pet</code>（CC BY-NC-SA 4.0，非商用、需署名）。</p>
+    <p>如果动态视频加载失败，会自动用下面导入的 8 张静态图兜底：<br>1害羞 / 2开心 / 3无语 / 4受惊 / 5委屈 / 6大哭 / 7生闷气 / 8睡觉</p>
     <input type="file" id="filePicker" accept="image/*" multiple style="width:100%;margin:10px 0;color:#cfe3ff;">
     <button class="modal-btn soft" id="btnClearImgs">清空已保存立绘</button>
     <button class="modal-btn soft" id="btnResetPet">重置宠物数据（保留立绘）</button>
+    <button class="modal-btn soft" id="btnForceRefreshActions">重新拉取全部动作库</button>
     <button class="modal-btn" data-close="modalSettings">完成</button>
+  </div>
+</div>
+
+<!-- 动作库 -->
+<div class="modal-mask" id="modalActions">
+  <div class="modal">
+    <h3>🎬 全动作库 <span id="actionCount" style="font-size:12px;opacity:.85;">0/0</span><button class="modal-close" data-close="modalActions">✕</button></h3>
+    <p>全部来自 <code>PC2005-cloud/dsh-pet</code>（CC BY-NC-SA 4.0 · 非商用 · 署名）。点任意动作立刻播放。</p>
+    <div class="action-tools">
+      <input class="action-search" id="actionSearch" placeholder="搜索动作名，如：舞、睡、吃、摇尾">
+      <button class="action-refresh" id="btnReloadActions">刷新</button>
+    </div>
+    <div class="cat-chips" id="catChips"></div>
+    <button class="modal-btn soft" id="btnToggleAutoIdle" style="margin:0 0 10px;">待机随机轮播：开</button>
+    <div class="action-grid" id="actionGrid"></div>
   </div>
 </div>
 
@@ -511,10 +581,13 @@
 
   const STORAGE_KEY = 'whale_maid_pet_v1';
   const IMG_KEY = 'whale_maid_imgs_v1';
+  const ACTION_CACHE_KEY = 'whale_dsh_actions_v1';
+  const REPO = 'PC2005-cloud/dsh-pet';
+  const BRANCH = 'main';
 
   const STATE = {
     shy: 0, happy: 1, speechless: 2, shocked: 3,
-    sad: 4, cry: 5, angry: 6, sleep: 7
+    sad: 4, cry: 5, angry: 6, sleep: 7, eat: 1, play: 1
   };
 
   const TITLES = [
@@ -530,7 +603,15 @@
     sad: ['肚子有点饿…', '主人是不是忘记我了…', '呜…好委屈…', '想要主人陪陪我…'],
     cry: ['哇啊啊——要饿扁了啦——', '主人是坏蛋呜呜呜…', '不要不管我嘛…', '眼泪要变成海了…'],
     angry: ['哼！哄不好的那种！', '坏主人！', '人家在睡觉啦！', '尾巴不能一直戳！'],
-    sleep: ['Zzz…小鱼干…', '呼…呼…', '梦里也有大鲸鱼…', '晚安…主人…']
+    sleep: ['Zzz…小鱼干…', '呼…呼…', '梦里也有大鲸鱼…', '晚安…主人…'],
+    eat: ['啊呜！好吃！', '小鱼干最棒啦！', '再来一口~', '吃饱饱才有力气撒娇！'],
+    play: ['一起玩吧！', '嘿咻嘿咻~', '主人快看我转圈！', '好开心呀！']
+  };
+
+  const CAT_LABEL = {
+    all: '全部', idle: '待机', shy: '撒娇/害羞', happy: '开心', speechless: '发呆/无语',
+    shocked: '受惊', sad: '委屈', cry: '大哭', angry: '生气', sleep: '睡觉',
+    eat: '吃饭', play: '玩耍', pet: '互动', other: '其他'
   };
 
   const FOODS = [
@@ -561,26 +642,38 @@
     owned: [], equipped: '', toys: [],
     inventory: { fish: 3 },
     dailyDate: '', daily: { checkin: false, feed: 0, pet: 0, play: 0, game: 0, chat: 0, claimed: [] },
-    diary: []
+    diary: [], autoIdleVideo: true, customActionUrl: ''
   };
 
   let pet = JSON.parse(JSON.stringify(DEFAULT_PET));
   let images = [];
+  let allActions = [];
+  let actionPools = {};
   let currentState = 'shy';
+  let currentAction = null;
+  let lastPlayedActionName = '';
   let bubbleTimer = null;
   let stateLockUntil = 0;
-  let dragged = false;
+  let pointerActive = false;
+  let moved = false;
+  let startX = 0, startY = 0, startRect = null;
   let lastTapTime = 0;
   let audioCtx = null;
-  let bgTimer = null;
   let bubbleGameTimer = null;
   let bubbleSpawnTimer = null;
   let bubbleGameScore = 0;
   let bubbleGameLeft = 15;
+  let activeCat = 'all';
+  let searchKeyword = '';
+  let videoLoadingTimer = null;
+  let videoFallback = false;
+  let currentUrlIndex = 0;
+  let currentActionUrls = [];
 
   const $ = id => document.getElementById(id);
   const app = $('app');
   const petImg = $('petImg');
+  const petVideo = $('petVideo');
   const petWrap = $('petWrap');
   const bubble = $('bubble');
   const accessory = $('accessory');
@@ -608,6 +701,12 @@
       if (AC) audioCtx = new AC();
     }
     if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    unlockVideoPlayback();
+  }
+  function unlockVideoPlayback(){
+    if (petVideo && petVideo.src) {
+      try { petVideo.play().catch(()=>{}); } catch(_){}
+    }
   }
   function tone(freq, dur, type, vol, delay){
     if (!pet.soundOn) return;
@@ -629,16 +728,16 @@
   }
   function sfx(name){
     if (!pet.soundOn) return;
-    if (name === 'tap') { tone(660, .09, 'sine', .05); }
+    if (name === 'tap') tone(660, .09, 'sine', .05);
     else if (name === 'pet') { tone(520, .1, 'sine', .055); tone(780, .12, 'sine', .045, .06); }
     else if (name === 'eat') { tone(420, .08, 'triangle', .06); tone(560, .1, 'triangle', .055, .08); tone(700, .12, 'sine', .05, .16); }
-    else if (name === 'happy') { [523, 659, 784, 1046].forEach((f,i)=>tone(f,.13,'sine',.055,i*.08)); }
+    else if (name === 'happy') [523, 659, 784, 1046].forEach((f,i)=>tone(f,.13,'sine',.055,i*.08));
     else if (name === 'angry') { tone(220, .16, 'sawtooth', .045); tone(180, .2, 'sawtooth', .04, .1); }
     else if (name === 'cry') { tone(440, .22, 'sine', .05); tone(330, .28, 'sine', .05, .15); }
     else if (name === 'sleep') { tone(392, .3, 'sine', .04); tone(330, .35, 'sine', .04, .2); }
     else if (name === 'coin') { tone(988, .08, 'square', .035); tone(1319, .12, 'square', .035, .06); }
-    else if (name === 'levelup') { [523,659,784,1046,1319].forEach((f,i)=>tone(f,.18,'triangle',.065,i*.09)); }
-    else if (name === 'pop') { tone(900, .06, 'sine', .05); }
+    else if (name === 'levelup') [523,659,784,1046,1319].forEach((f,i)=>tone(f,.18,'triangle',.065,i*.09));
+    else if (name === 'pop') tone(900, .06, 'sine', .05);
   }
 
   /* ========== 存档 ========== */
@@ -652,7 +751,6 @@
         if (!Array.isArray(pet.owned)) pet.owned = [];
         if (!Array.isArray(pet.toys)) pet.toys = [];
         if (!Array.isArray(pet.diary)) pet.diary = [];
-        // 离线衰减
         const now = Date.now();
         const hours = Math.max(0, (now - (pet.lastTs || now)) / 3600000);
         if (hours > 0.02) {
@@ -669,7 +767,6 @@
         }
         pet.lastTs = now;
       }
-      // 每日重置
       if (pet.dailyDate !== todayStr()) {
         pet.dailyDate = todayStr();
         pet.daily = { checkin: false, feed: 0, pet: 0, play: 0, game: 0, chat: 0, claimed: [] };
@@ -694,9 +791,7 @@
     for (const item of TITLES) { if (pet.level >= item[0]) t = item[1]; }
     return t;
   }
-  function expNeed(){
-    return 35 + (pet.level - 1) * 25;
-  }
+  function expNeed(){ return 35 + (pet.level - 1) * 25; }
 
   function addExp(n){
     pet.exp += n;
@@ -727,12 +822,246 @@
     updateHUD();
   }
 
-  /* ========== 画面更新 ========== */
+  /* ========== 全动作库加载与分类 ========== */
+  function classifyAction(name){
+    const n = (name || '').toLowerCase();
+    if (/(睡|困|打盹|哈欠|梦|zzz|午睡|眯|休憩)/.test(n)) return 'sleep';
+    if (/(哭|泪|呜呜|嚎|抹泪|抽泣)/.test(n)) return 'cry';
+    if (/(生气|怒|哼|鼓|气鼓|叉腰|跺|不满|炸毛)/.test(n)) return 'angry';
+    if (/(惊|吓|抖|慌|害怕|愣|震惊|警觉)/.test(n)) return 'shocked';
+    if (/(委屈|难过|伤心|失落|低落|叹气|瘪嘴|郁闷)/.test(n)) return 'sad';
+    if (/(吃|饭|鱼|嚼|喝|咬|干饭|奶茶|蛋糕|尝)/.test(n)) return 'eat';
+    if (/(害羞|脸红|捂脸|扭捏|撒娇|蹭|贴贴|比心|爱心|羞|扭)/.test(n)) return 'shy';
+    if (/(开心|高兴|舞|跳|转|撒欢|摇|星星|欢|蹦|耶|胜利|大笑|笑|乐)/.test(n)) return 'happy';
+    if (/(无语|省略|发呆|冷|翻|看戏|盯|凝|沉默)/.test(n)) return 'speechless';
+    if (/(玩|球|泡泡|闹|逗|扑|荡)/.test(n)) return 'play';
+    if (/(摸|头|尾|挠|痒|伸懒腰)/.test(n)) return 'pet';
+    if (/(待机|呼吸|东张西望|看|坐|站|摇尾|悠闲|休闲|日常|待|晃|左右)/.test(n)) return 'idle';
+    return 'other';
+  }
+
+  function buildActionPools(){
+    actionPools = { all: allActions.slice(), idle: [], shy: [], happy: [], speechless: [],
+      shocked: [], sad: [], cry: [], angry: [], sleep: [], eat: [], play: [], pet: [], other: [] };
+    allActions.forEach(a => {
+      if (!actionPools[a.cat]) actionPools[a.cat] = [];
+      actionPools[a.cat].push(a);
+    });
+  }
+
+  function loadCachedActions(){
+    try {
+      const cached = JSON.parse(localStorage.getItem(ACTION_CACHE_KEY) || 'null');
+      if (cached && Array.isArray(cached.list) && cached.list.length) {
+        allActions = cached.list;
+        buildActionPools();
+        updateActionUI();
+        return true;
+      }
+    } catch(e){}
+    return false;
+  }
+
+  function saveCachedActions(){
+    try {
+      localStorage.setItem(ACTION_CACHE_KEY, JSON.stringify({ ts: Date.now(), list: allActions }));
+    } catch(e){}
+  }
+
+  async function fetchActionsFromNetwork(){
+    $('statusChip').textContent = '正在拉取全部动作库…';
+    let paths = [];
+    // 通道1：jsDelivr 全量文件列表（无 GitHub API 限流）
+    try {
+      const res = await fetch('https://data.jsdelivr.com/v1/package/gh/' + REPO + '@' + BRANCH + '/flat', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        const files = (data && data.files) || [];
+        paths = files.map(f => f.name || '').filter(p => /\.webm$/i.test(p) && /webm/i.test(p));
+      }
+    } catch(e) { console.warn('jsdelivr flat fail', e); }
+
+    // 通道2：GitHub Contents API 兜底
+    if (!paths.length) {
+      const dirs = ['dsh-pet/assets/webm', 'assets/webm', 'dsh-pet/assets'];
+      for (const dir of dirs) {
+        try {
+          const res = await fetch('https://api.github.com/repos/' + REPO + '/contents/' + dir + '?ref=' + BRANCH);
+          if (!res.ok) continue;
+          const arr = await res.json();
+          if (Array.isArray(arr)) {
+            const got = arr.filter(x => x.type === 'file' && /\.webm$/i.test(x.name)).map(x => '/' + dir + '/' + x.name);
+            if (got.length) { paths = got; break; }
+          }
+        } catch(e) {}
+      }
+    }
+
+    if (!paths.length) {
+      $('statusChip').textContent = '动作库加载失败，已回退静态图';
+      return false;
+    }
+
+    const list = paths.map(p => {
+      const cleanPath = p.startsWith('/') ? p : '/' + p;
+      const fileName = cleanPath.split('/').pop();
+      const baseName = fileName.replace(/\.webm$/i, '');
+      const cdn = 'https://cdn.jsdelivr.net/gh/' + REPO + '@' + BRANCH + cleanPath.split('/').map(encodeURIComponent).join('/');
+      const raw = 'https://raw.githubusercontent.com/' + REPO + '/' + BRANCH + cleanPath.split('/').map(encodeURIComponent).join('/');
+      return {
+        name: baseName,
+        file: fileName,
+        path: cleanPath,
+        cdn: cdn,
+        raw: raw,
+        cat: classifyAction(baseName)
+      };
+    });
+
+    // 去重
+    const seen = new Set();
+    allActions = list.filter(a => {
+      if (seen.has(a.file)) return false;
+      seen.add(a.file);
+      return true;
+    });
+
+    buildActionPools();
+    saveCachedActions();
+    updateActionUI();
+    $('statusChip').textContent = '已加载 ' + allActions.length + ' 个动作';
+    return true;
+  }
+
+  function updateActionUI(){
+    $('actionCount').textContent = allActions.length + ' 个';
+    renderCatChips();
+    renderActionGrid();
+    $('btnToggleAutoIdle').textContent = '待机随机轮播：' + (pet.autoIdleVideo ? '开' : '关');
+  }
+
+  function renderCatChips(){
+    const cats = ['all','idle','shy','happy','eat','sleep','cry','angry','shocked','sad','play','speechless','other'];
+    const box = $('catChips');
+    box.innerHTML = cats.map(c => {
+      const count = c === 'all' ? allActions.length : (actionPools[c] ? actionPools[c].length : 0);
+      return `<button class="chip ${activeCat === c ? 'active' : ''}" data-cat="${c}">${CAT_LABEL[c] || c} ${count}</button>`;
+    }).join('');
+  }
+
+  function renderActionGrid(){
+    const grid = $('actionGrid');
+    if (!allActions.length) {
+      grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;opacity:.75;">动作库还在加载，请稍等或点刷新~</p>';
+      return;
+    }
+    const kw = searchKeyword.trim().toLowerCase();
+    const list = allActions.filter(a => {
+      const okCat = activeCat === 'all' || a.cat === activeCat;
+      const okKw = !kw || a.name.toLowerCase().includes(kw);
+      return okCat && okKw;
+    });
+    if (!list.length) {
+      grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;opacity:.75;">没有找到匹配的动作~</p>';
+      return;
+    }
+    grid.innerHTML = list.map((a, idx) => {
+      const cur = currentAction && currentAction.file === a.file;
+      return `<button class="action-item ${cur ? 'current' : ''}" data-action-index="${allActions.indexOf(a)}">
+        <span class="action-tag">${CAT_LABEL[a.cat] || '动作'}</span>
+        <span>${a.name}</span>
+        <small>点击立即播放</small>
+      </button>`;
+    }).join('');
+  }
+
+  /* ========== 视频播放与状态切换 ========== */
+  function pickActionForState(state){
+    if (!allActions.length) return null;
+    let pool = actionPools[state];
+    if (!pool || !pool.length) {
+      if (state === 'eat' || state === 'play') pool = actionPools.happy;
+      else if (state === 'cry') pool = actionPools.sad.length ? actionPools.sad : actionPools.idle;
+      else if (state === 'shy' || state === 'happy' || state === 'sleep') pool = actionPools.idle;
+      else pool = actionPools.all;
+    }
+    if (!pool || !pool.length) pool = allActions;
+    if (pool.length === 1) return pool[0];
+    let candidate = pool[0];
+    for (let i = 0; i < 6; i++) {
+      candidate = randomOf(pool);
+      if (candidate.name !== lastPlayedActionName) break;
+    }
+    return candidate;
+  }
+
+  function playAction(action, bubbleText){
+    if (!action) return;
+    currentAction = action;
+    lastPlayedActionName = action.name;
+    currentActionUrls = [action.cdn, action.raw];
+    currentUrlIndex = 0;
+    videoFallback = false;
+    petWrap.classList.remove('video-fallback');
+
+    if (bubbleText) showBubble(bubbleText);
+    $('statusChip').textContent = '动作：' + action.name;
+
+    clearTimeout(videoLoadingTimer);
+    // 如果3.5秒还没播出来，尝试备选地址或回退静态图
+    videoLoadingTimer = setTimeout(() => {
+      if (!petWrap.classList.contains('video-on')) {
+        tryNextVideoUrlOrFallback();
+      }
+    }, 3500);
+
+    loadVideoUrl(currentActionUrls[0]);
+    renderActionGrid();
+  }
+
+  function loadVideoUrl(url){
+    try {
+      petVideo.pause();
+      petVideo.src = url;
+      petVideo.loop = true;
+      petVideo.muted = true;
+      petVideo.playsInline = true;
+      petVideo.load();
+      const p = petVideo.play();
+      if (p && p.catch) p.catch(()=>{});
+    } catch(e) {
+      tryNextVideoUrlOrFallback();
+    }
+  }
+
+  function tryNextVideoUrlOrFallback(){
+    currentUrlIndex += 1;
+    if (currentUrlIndex < currentActionUrls.length) {
+      loadVideoUrl(currentActionUrls[currentUrlIndex]);
+    } else {
+      videoFallback = true;
+      petWrap.classList.remove('video-on');
+      petWrap.classList.add('video-fallback');
+      renderImage();
+      $('statusChip').textContent = currentAction ? ('静态兜底：' + currentAction.name) : '静态图模式';
+    }
+  }
+
+  petVideo.addEventListener('playing', () => {
+    clearTimeout(videoLoadingTimer);
+    videoFallback = false;
+    petWrap.classList.remove('video-fallback');
+    petWrap.classList.add('video-on');
+  });
+  petVideo.addEventListener('error', () => {
+    tryNextVideoUrlOrFallback();
+  });
+
   function placeholderSVG(){
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320">
       <circle cx="160" cy="160" r="136" fill="rgba(39,68,140,.75)" stroke="rgba(160,220,255,.5)" stroke-width="4"/>
       <text x="160" y="195" font-size="120" text-anchor="middle">🐳</text>
-      <text x="160" y="280" font-size="16" fill="#cfe8ff" text-anchor="middle">点右上角 ⚙️ 导入立绘</text>
+      <text x="160" y="280" font-size="16" fill="#cfe8ff" text-anchor="middle">正在加载动态动作库…</text>
     </svg>`;
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
@@ -801,19 +1130,35 @@
   }
 
   function randomLine(state){
-    return randomOf(LINES[state] || ['……']);
+    return randomOf(LINES[state] || LINES.shy);
+  }
+
+  function triggerVisualMotion(cls, ms){
+    petWrap.classList.remove(cls);
+    void petWrap.offsetWidth;
+    petWrap.classList.add(cls);
+    setTimeout(()=>petWrap.classList.remove(cls), ms || 600);
   }
 
   function setState(state, line, lockMs){
     currentState = state;
-    renderImage();
     const labels = {
       shy:'有点害羞…', happy:'超开心！', speechless:'发呆中…', shocked:'吓一跳！',
-      sad:'有点委屈…', cry:'饿哭了呜呜', angry:'生闷气中', sleep:'呼呼大睡中'
+      sad:'有点委屈…', cry:'饿哭了呜呜', angry:'生闷气中', sleep:'呼呼大睡中',
+      eat:'干饭中~', play:'玩耍中~'
     };
     $('statusChip').textContent = labels[state] || '';
     if (line) showBubble(line);
     if (lockMs) stateLockUntil = Date.now() + lockMs;
+
+    if (allActions.length) {
+      const act = pickActionForState(state);
+      if (act) playAction(act);
+    } else {
+      petWrap.classList.remove('video-on');
+      renderImage();
+    }
+    renderImage();
   }
 
   /* ========== 主题与背景 ========== */
@@ -829,7 +1174,6 @@
 
   function buildBg(){
     const bg = $('bgLayer');
-    // 泡泡
     for (let i = 0; i < 14; i++) {
       const b = document.createElement('div');
       b.className = 'bg-bubble';
@@ -841,7 +1185,6 @@
       b.style.animationDelay = (-Math.random() * 12) + 's';
       bg.appendChild(b);
     }
-    // 海草
     for (let i = 0; i < 7; i++) {
       const s = document.createElement('div');
       s.className = 'seaweed';
@@ -862,7 +1205,7 @@
     }
   }
 
-  /* ========== 状态自动判定 ========== */
+  /* ========== 自动状态与待机轮播 ========== */
   function evaluateAutoState(force){
     if (pet.sleeping) {
       setState('sleep');
@@ -889,6 +1232,20 @@
     saveData();
   }
 
+  // 待机随机轮播动作（不改变状态，只换动作，像真桌宠）
+  function rotateIdleAction(){
+    if (!pet.autoIdleVideo || !allActions.length) return;
+    if (pet.sleeping) return;
+    if (document.hidden) return;
+    if (document.querySelector('.modal-mask.show')) return;
+    if (Date.now() < stateLockUntil) return;
+    const pool = [].concat(actionPools.idle || [], actionPools.other || [], actionPools.shy || [], actionPools.happy || []);
+    if (!pool.length) return;
+    const act = randomOf(pool);
+    if (currentAction && act.file === currentAction.file) return;
+    playAction(act);
+  }
+
   /* ========== 任务计数 ========== */
   function incTask(key){
     if (pet.dailyDate !== todayStr()) {
@@ -912,6 +1269,7 @@
         pet.intimacy += 1;
         incTask('pet');
         setState('shy', randomLine('shy'), 4500);
+        triggerVisualMotion('squish', 420);
         spawnParticle('💗', 4);
         sfx('pet');
         addExp(4);
@@ -925,6 +1283,7 @@
         pet.mood = clamp(pet.mood + 9);
         incTask('pet');
         setState('shy', '呜…摸头什么的…才不讨厌呢…', 4500);
+        triggerVisualMotion('wiggle', 560);
         spawnParticle('💗', 5);
         sfx('pet');
         addExp(5);
@@ -939,12 +1298,14 @@
         if (angryChance) {
           pet.mood = clamp(pet.mood - 4);
           setState('angry', '尾、尾巴不可以一直戳啦！', 5000);
+          triggerVisualMotion('shake', 500);
           spawnParticle('💢', 3);
           sfx('angry');
         } else {
           pet.mood = clamp(pet.mood + 8);
           incTask('pet');
           setState('shy', randomOf(['呀！尾巴好敏感…', '呜…别、别碰尾巴啦…', '尾巴翘起来了…羞…']), 4500);
+          triggerVisualMotion('squish', 420);
           spawnParticle('💙', 4);
           spawnParticle('✨', 2);
           sfx('pet');
@@ -965,6 +1326,7 @@
           pet.mood = clamp(pet.mood + 6);
           incTask('play');
           setState('happy', '飞起来啦~嘿嘿！', 4500);
+          triggerVisualMotion('hop', 580);
           spawnParticle('✨', 4);
           sfx('happy');
           addExp(6);
@@ -981,8 +1343,7 @@
         pet.energy = clamp(pet.energy - 5);
         incTask('play');
         setState('happy', '转圈圈~主人快看我！', 4500);
-        petWrap.classList.add('spin');
-        setTimeout(()=>petWrap.classList.remove('spin'), 720);
+        triggerVisualMotion('spin', 720);
         spawnParticle('🎵', 3);
         spawnParticle('💫', 3);
         sfx('happy');
@@ -1003,7 +1364,8 @@
         pet.energy = clamp(pet.energy - 12);
         pet.food = clamp(pet.food - 5);
         incTask('play');
-        setState('happy', bonus ? '泡泡机最好玩啦！' : randomLine('happy'), 5000);
+        setState('play', bonus ? '泡泡机最好玩啦！' : randomLine('play'), 5000);
+        triggerVisualMotion('hop', 580);
         spawnParticle('🎵', 3);
         spawnParticle('💙', 3);
         if (pet.toys.includes('bubble')) spawnParticle('🫧', 4);
@@ -1036,15 +1398,13 @@
         pet.mood = clamp(pet.mood - 10);
         updateTheme();
         setState('shocked', '哇啊！吓死我了！', 5000);
-        petWrap.classList.add('shake');
-        setTimeout(()=>petWrap.classList.remove('shake'), 520);
+        triggerVisualMotion('shake', 520);
         spawnParticle('❗', 2);
         sfx('angry');
       } else {
         pet.mood = clamp(pet.mood - 5);
         setState('shocked', randomLine('shocked'), 4500);
-        petWrap.classList.add('shake');
-        setTimeout(()=>petWrap.classList.remove('shake'), 520);
+        triggerVisualMotion('shake', 520);
         spawnParticle('💦', 2);
         sfx('tap');
       }
@@ -1080,7 +1440,8 @@
     pet.mood = clamp(pet.mood + food.mood);
     pet.energy = clamp(pet.energy + food.energy);
     incTask('feed');
-    setState('happy', '啊呜！' + food.name + '最好吃啦！', 4800);
+    setState('eat', '啊呜！' + food.name + '最好吃啦！', 4800);
+    triggerVisualMotion('squish', 420);
     spawnParticle(food.ico, 3);
     spawnParticle('✨', 2);
     sfx('eat');
@@ -1276,7 +1637,7 @@
 
   /* ========== 任务与签到 ========== */
   const TASKS = [
-    { key:'checkin', name:'每日签到', target:1, reward:15, desc:'领取今日签到奖励' },
+    { key:'checkin', name:'每日签到', target:1, reward:15 },
     { key:'feed', name:'喂食 2 次', target:2, reward:10 },
     { key:'pet', name:'抚摸 3 次', target:3, reward:8 },
     { key:'play', name:'玩耍 1 次', target:1, reward:8 },
@@ -1356,6 +1717,12 @@
     incTask('chat');
     addExp(3);
     const lower = t.toLowerCase();
+    if (/动作|跳舞|卖萌|表演/.test(t)) {
+      openModal('modalActions');
+      renderActionGrid();
+      setState('happy', '都在这儿啦，点一个我就跳！', 3500);
+      return;
+    }
     if (/签到/.test(t)) {
       openModal('modalTask');
       renderTasks();
@@ -1398,6 +1765,7 @@
     if (/喜欢|爱|可爱|乖|抱抱|贴贴/.test(t)) {
       pet.mood = clamp(pet.mood + 12);
       setState('shy', '呜…人家、人家也最喜欢主人了…', 5000);
+      triggerVisualMotion('wiggle', 560);
       spawnParticle('💗', 6);
       sfx('pet');
       addExp(5);
@@ -1448,39 +1816,17 @@
     });
   }
 
-  function saveImgsSafe(){
-    try {
-      localStorage.setItem(IMG_KEY, JSON.stringify(images));
-      return true;
-    } catch(e) {
-      // 降质重试
-      try {
-        const smaller = images.map(src => src);
-        localStorage.setItem(IMG_KEY, JSON.stringify(smaller));
-        return true;
-      } catch(e2) {
-        return false;
-      }
-    }
-  }
-
   /* ========== 弹窗 ========== */
-  function openModal(id){
-    $(id).classList.add('show');
-  }
+  function openModal(id){ $(id).classList.add('show'); }
   function closeModal(id){
     $(id).classList.remove('show');
-    if (id === 'modalGame') {
-      stopBubbleGame();
-    }
+    if (id === 'modalGame') stopBubbleGame();
   }
   document.querySelectorAll('[data-close]').forEach(btn => {
     btn.addEventListener('click', () => closeModal(btn.dataset.close));
   });
   document.querySelectorAll('.modal-mask').forEach(mask => {
-    mask.addEventListener('click', e => {
-      if (e.target === mask) closeModal(mask.id);
-    });
+    mask.addEventListener('click', e => { if (e.target === mask) closeModal(mask.id); });
   });
 
   /* ========== 事件绑定 ========== */
@@ -1498,6 +1844,11 @@
     });
   });
 
+  $('btnActions').addEventListener('click', () => {
+    initAudio(); sfx('tap');
+    openModal('modalActions');
+    updateActionUI();
+  });
   $('btnShop').addEventListener('click', () => {
     initAudio(); sfx('tap');
     openModal('modalShop'); renderShop('food');
@@ -1510,27 +1861,27 @@
     initAudio(); sfx('tap');
     openModal('modalDiary'); renderDiary();
   });
-  $('btnPoke').addEventListener('click', () => action('poke'));
 
   $('btnSound').addEventListener('click', () => {
     pet.soundOn = !pet.soundOn;
     updateHUD(); saveData();
     if (pet.soundOn) { initAudio(); sfx('tap'); }
   });
-
   $('btnSettings').addEventListener('click', () => openModal('modalSettings'));
 
   $('btnClearImgs').addEventListener('click', () => {
     images = [];
     localStorage.removeItem(IMG_KEY);
     renderImage();
-    showBubble('已清空立绘，重新选8张吧~');
+    showBubble('已清空静态立绘~');
   });
 
   $('btnResetPet').addEventListener('click', () => {
-    if (confirm('确定重置宠物等级、珍珠和属性吗？立绘会保留。')) {
+    if (confirm('确定重置等级、珍珠和属性吗？立绘和动作库会保留。')) {
       const keepImgs = images;
+      const keepAuto = pet.autoIdleVideo;
       pet = JSON.parse(JSON.stringify(DEFAULT_PET));
+      pet.autoIdleVideo = keepAuto;
       pet.dailyDate = todayStr();
       saveData();
       images = keepImgs;
@@ -1538,6 +1889,18 @@
       evaluateAutoState(true);
       renderImage();
       showBubble('数据已重置，重新开始养成吧~');
+    }
+  });
+
+  $('btnForceRefreshActions').addEventListener('click', async () => {
+    localStorage.removeItem(ACTION_CACHE_KEY);
+    showBubble('正在重新拉取全部动作库…');
+    const ok = await fetchActionsFromNetwork();
+    if (ok) {
+      showBubble('动作库已刷新：共 ' + allActions.length + ' 个动作！');
+      setState('happy', '全部动作都准备好啦！', 4500);
+    } else {
+      showBubble('动作库拉取失败，请检查网络后再试');
     }
   });
 
@@ -1554,41 +1917,72 @@
         compressed.push(compressed[compressed.length - 1]);
       }
       images = compressed;
-      if (!saveImgsSafe()) {
-        // 进一步压缩
-        for (let i = 0; i < compressed.length; i++) {
-          // 用 canvas 再缩到 300
-        }
-        showBubble('存储空间不足，图片可能未保存成功，请清缓存或换更小图~');
-      }
+      try { localStorage.setItem(IMG_KEY, JSON.stringify(images)); } catch(_){}
       renderImage();
       closeModal('modalSettings');
-      setState('happy', '新衣服穿好啦！谢谢主人！', 4500);
-      spawnParticle('✨', 4);
-      sfx('happy');
+      showBubble('静态兜底立绘保存好啦！');
     } catch(err) {
       showBubble('图片读取失败，换几张试试~');
     }
   });
 
+  // 动作库交互
+  $('catChips').addEventListener('click', e => {
+    const chip = e.target.closest('[data-cat]');
+    if (!chip) return;
+    activeCat = chip.dataset.cat;
+    renderCatChips();
+    renderActionGrid();
+    sfx('tap');
+  });
+  $('actionSearch').addEventListener('input', e => {
+    searchKeyword = e.target.value || '';
+    renderActionGrid();
+  });
+  $('actionGrid').addEventListener('click', e => {
+    const btn = e.target.closest('[data-action-index]');
+    if (!btn) return;
+    const idx = Number(btn.dataset.actionIndex);
+    const act = allActions[idx];
+    if (!act) return;
+    initAudio(); sfx('pop');
+    if (pet.sleeping) { pet.sleeping = false; updateTheme(); }
+    playAction(act, '表演动作：' + act.name);
+    triggerVisualMotion('hop', 560);
+    closeModal('modalActions');
+  });
+  $('btnReloadActions').addEventListener('click', async () => {
+    $('btnReloadActions').textContent = '…';
+    const ok = await fetchActionsFromNetwork();
+    $('btnReloadActions').textContent = '刷新';
+    if (ok) showBubble('动作库已刷新：' + allActions.length + ' 个');
+    else showBubble('刷新失败，请检查网络');
+  });
+  $('btnToggleAutoIdle').addEventListener('click', () => {
+    pet.autoIdleVideo = !pet.autoIdleVideo;
+    $('btnToggleAutoIdle').textContent = '待机随机轮播：' + (pet.autoIdleVideo ? '开' : '关');
+    saveData(); sfx('tap');
+  });
+
   // 商店事件委托
   $('shopList').addEventListener('click', e => {
-    const buyFood = e.target.closest('[data-buy-food]');
-    const useFood = e.target.closest('[data-use-food]');
-    const buyDeco = e.target.closest('[data-buy-deco]');
-    const equip = e.target.closest('[data-equip]');
-    const buyToy = e.target.closest('[data-buy-toy]');
-    if (buyFood) {
-      buyFoodItem(buyFood.dataset.buyFood);
-    } else if (useFood) {
-      const id = useFood.dataset.useFood;
+    const buyFoodBtn = e.target.closest('[data-buy-food]');
+    const useFoodBtn = e.target.closest('[data-use-food]');
+    const buyDecoBtn = e.target.closest('[data-buy-deco]');
+    const equipBtn = e.target.closest('[data-equip]');
+    const buyToyBtn = e.target.closest('[data-buy-toy]');
+    if (buyFoodBtn) {
+      const f = FOODS.find(x => x.id === buyFoodBtn.dataset.buyFood);
+      if (f) buyFood(f);
+    } else if (useFoodBtn) {
+      const id = useFoodBtn.dataset.useFood;
       if ((pet.inventory[id] || 0) > 0) {
         pet.inventory[id] -= 1;
         feedFromInventoryOrShop(id);
         renderShop('food');
       }
-    } else if (buyDeco) {
-      const d = DECOS.find(x => x.id === buyDeco.dataset.buyDeco);
+    } else if (buyDecoBtn) {
+      const d = DECOS.find(x => x.id === buyDecoBtn.dataset.buyDeco);
       if (!d) return;
       if (pet.pearls < d.price) { showBubble('珍珠不够啦~'); return; }
       pet.pearls -= d.price;
@@ -1597,13 +1991,13 @@
       sfx('coin');
       showBubble('买下并穿上了 ' + d.name + '！');
       updateHUD(); saveData(); renderShop('deco');
-    } else if (equip) {
-      const id = equip.dataset.equip;
+    } else if (equipBtn) {
+      const id = equipBtn.dataset.equip;
       pet.equipped = (pet.equipped === id) ? '' : id;
       sfx('tap');
       updateHUD(); saveData(); renderShop('deco');
-    } else if (buyToy) {
-      const t = TOYS.find(x => x.id === buyToy.dataset.buyToy);
+    } else if (buyToyBtn) {
+      const t = TOYS.find(x => x.id === buyToyBtn.dataset.buyToy);
       if (!t) return;
       if (pet.pearls < t.price) { showBubble('珍珠不够啦~'); return; }
       pet.pearls -= t.price;
@@ -1614,12 +2008,6 @@
     }
   });
 
-  function buyFoodItem(id){
-    const f = FOODS.find(x => x.id === id);
-    if (f) buyFood(f);
-  }
-
-  // 商店 tab 切换
   document.querySelectorAll('#modalShop .tab').forEach(tab => {
     tab.addEventListener('click', () => {
       document.querySelectorAll('#modalShop .tab').forEach(x => x.classList.remove('active'));
@@ -1629,7 +2017,7 @@
     });
   });
 
-  // 游戏按钮
+  // 游戏
   $('btnBubbleGame').addEventListener('click', () => { initAudio(); startBubbleGame(); });
   $('btnRpsGame').addEventListener('click', () => {
     initAudio();
@@ -1651,7 +2039,7 @@
     btn.addEventListener('click', () => playRps(btn.dataset.rps));
   });
 
-  // 任务领取
+  // 任务
   $('taskList').addEventListener('click', e => {
     const btn = e.target.closest('[data-claim]');
     if (btn) claimTask(btn.dataset.claim);
@@ -1673,12 +2061,10 @@
   });
 
   // 宠物触摸/拖拽
-  let startX = 0, startY = 0, startRect = null, moved = false, pointerActive = false;
   petWrap.addEventListener('pointerdown', e => {
     initAudio();
     pointerActive = true;
     moved = false;
-    dragged = false;
     startX = e.clientX;
     startY = e.clientY;
     const rect = petWrap.getBoundingClientRect();
@@ -1692,7 +2078,6 @@
     const dist = Math.sqrt(dx*dx + dy*dy);
     if (dist > 10) {
       moved = true;
-      dragged = true;
       petWrap.style.transition = 'none';
       petWrap.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx*0.08}deg) scale(1.03)`;
     }
@@ -1709,7 +2094,6 @@
       action('dragEnd', { dist: dist });
       return;
     }
-    // 点击区域判断
     if (startRect) {
       const rx = (e.clientX - startRect.left) / startRect.width;
       const ry = (e.clientY - startRect.top) / startRect.height;
@@ -1763,21 +2147,19 @@
     evaluateAutoState(false);
   }, 9000);
 
-  // 自动说话
+  // 每 11 秒待机随机换一个动作
+  setInterval(rotateIdleAction, 11000);
+
   setInterval(() => {
     if (document.hidden) return;
     if (document.querySelector('.modal-mask.show')) return;
+    if (pet.sleeping) return;
     if (Math.random() < 0.55) {
-      if (pet.sleeping) return;
-      const st = currentState;
-      if (st !== 'sleep') showBubble(randomLine(st), 2800);
+      showBubble(randomLine(currentState), 2800);
     }
   }, 28000);
 
-  // 昼夜刷新
   setInterval(updateTheme, 60000);
-
-  // 玩具背景循环
   setInterval(toyBgLoop, 4200);
 
   document.addEventListener('visibilitychange', () => {
@@ -1786,6 +2168,7 @@
       updateHUD();
       updateTheme();
       renderImage();
+      unlockVideoPlayback();
     } else {
       saveData();
     }
@@ -1797,17 +2180,30 @@
   updateHUD();
   updateTheme();
   renderImage();
+
+  // 先用缓存，再后台拉取全量动作
+  (async function initActions(){
+    const hasCache = loadCachedActions();
+    if (hasCache) {
+      $('statusChip').textContent = '已加载 ' + allActions.length + ' 个动作';
+      evaluateAutoState(true);
+      // 后台静默刷新
+      fetchActionsFromNetwork().then(ok => {
+        if (ok && !currentAction) evaluateAutoState(true);
+      });
+    } else {
+      const ok = await fetchActionsFromNetwork();
+      if (ok) {
+        evaluateAutoState(true);
+      } else {
+        petWrap.classList.add('video-fallback');
+        $('statusChip').textContent = '离线静态模式';
+      }
+    }
+  })();
+
   if (!images.length) {
-    setTimeout(()=>showBubble('主人，点右上角⚙️导入我的8张立绘吧~', 3500), 500);
-  } else {
-    evaluateAutoState(true);
-    setTimeout(()=>showBubble('主人欢迎回来！今天也要陪我玩哦~', 2800), 500);
-  }
-  // 每次打开自动重置每日任务日期
-  if (pet.dailyDate !== todayStr()) {
-    pet.dailyDate = todayStr();
-    pet.daily = { checkin: false, feed: 0, pet: 0, play: 0, game: 0, chat: 0, claimed: [] };
-    saveData();
+    setTimeout(()=>showBubble('动作库会自动联网加载，也可点⚙️导入8张静态兜底图~', 3500), 600);
   }
 })();
 </script>
