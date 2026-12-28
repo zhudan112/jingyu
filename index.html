@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1a2a5e">
+<title>鲸小仆 · 电子宠物</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html,body {
+    margin:0; padding:0; width:100%; height:100%; overflow:hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: radial-gradient(circle at 50% 25%, #2b478f 0%, #16234d 55%, #0b1026 100%);
+    color:#fff; user-select:none; touch-action: manipulation;
+  }
+  #app {
+    position:relative; width:100%; height:100%;
+    display:flex; flex-direction:column; align-items:center;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  /* 顶部属性栏 */
+  .stats {
+    width:94%; max-width:460px; margin-top:10px;
+    background:rgba(18,28,66,.65); border:1px solid rgba(120,180,255,.25);
+    border-radius:18px; padding:10px 12px; backdrop-filter: blur(8px);
+  }
+  .stat-row { display:flex; align-items:center; gap:8px; margin:5px 0; font-size:12px; }
+  .stat-label { width:48px; opacity:.85; }
+  .bar-bg { flex:1; height:10px; background:rgba(255,255,255,.12); border-radius:99px; overflow:hidden; }
+  .bar-fill { height:100%; border-radius:99px; transition:width .35s ease; }
+  .fill-food { background:linear-gradient(90deg,#ffb347,#ff7b54); }
+  .fill-mood { background:linear-gradient(90deg,#ff8fd8,#ff5ca8); }
+  .fill-energy { background:linear-gradient(90deg,#63e6ff,#3b82f6); }
+  .stat-num { width:30px; text-align:right; font-size:11px; opacity:.85; }
+
+  /* 宠物舞台 */
+  .stage {
+    position:relative; flex:1; width:100%; max-width:520px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .pet-wrap {
+    position:relative; width:min(78vw, 340px); aspect-ratio:1/1;
+    display:flex; align-items:center; justify-content:center;
+    transition: transform .18s ease;
+  }
+  .pet-wrap:active { transform: scale(.97); }
+  .pet-img {
+    width:100%; height:100%; object-fit:contain;
+    filter: drop-shadow(0 14px 24px rgba(0,20,60,.55));
+    animation: floaty 2.8s ease-in-out infinite;
+    pointer-events:none;
+  }
+  .pet-wrap.sleeping .pet-img { animation: breathe 3.6s ease-in-out infinite; }
+  @keyframes floaty {
+    0%,100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-10px) scale(1.015); }
+  }
+  @keyframes breathe {
+    0%,100% { transform: scale(1); }
+    50% { transform: scale(1.03); }
+  }
+  .pet-wrap.shake { animation: shakeAnim .45s ease; }
+  @keyframes shakeAnim {
+    0%,100% { transform: translateX(0); }
+    20% { transform: translateX(-12px) rotate(-3deg); }
+    40% { transform: translateX(12px) rotate(3deg); }
+    60% { transform: translateX(-8px) rotate(-2deg); }
+    80% { transform: translateX(8px) rotate(2deg); }
+  }
+
+  /* 粒子层 */
+  .particle {
+    position:absolute; font-size:24px; pointer-events:none;
+    animation: riseFade 1.3s ease-out forwards; z-index:5;
+  }
+  @keyframes riseFade {
+    0% { opacity:0; transform: translateY(10px) scale(.6); }
+    20% { opacity:1; }
+    100% { opacity:0; transform: translateY(-90px) scale(1.25); }
+  }
+
+  /* 气泡对话 */
+  .bubble {
+    position:absolute; top:6%; left:50%; transform:translateX(-50%);
+    max-width:82%; padding:10px 14px; border-radius:16px;
+    background:rgba(255,255,255,.94); color:#1e2b5c;
+    font-size:14px; font-weight:600; text-align:center;
+    box-shadow:0 8px 20px rgba(0,0,0,.25);
+    opacity:0; transition:opacity .25s, transform .25s;
+    pointer-events:none; z-index:6;
+  }
+  .bubble.show { opacity:1; transform:translateX(-50%) translateY(6px); }
+
+  /* 底部交互按钮 */
+  .actions {
+    width:94%; max-width:460px; margin-bottom:8px;
+    display:grid; grid-template-columns: repeat(5, 1fr); gap:8px;
+  }
+  .btn {
+    border:none; border-radius:14px; padding:10px 4px;
+    background:rgba(255,255,255,.13);
+    border:1px solid rgba(140,200,255,.25);
+    color:#eaf4ff; font-size:12px; font-weight:600;
+    display:flex; flex-direction:column; align-items:center; gap:3px;
+    backdrop-filter: blur(6px);
+  }
+  .btn:active { background:rgba(255,255,255,.28); transform:scale(.96); }
+  .btn .ico { font-size:18px; line-height:1; }
+
+  /* 聊天栏 */
+  .chat-bar {
+    width:94%; max-width:460px; margin-bottom:10px;
+    display:flex; gap:8px;
+  }
+  .chat-bar input {
+    flex:1; border-radius:14px; border:1px solid rgba(140,200,255,.3);
+    background:rgba(10,18,48,.72); color:#fff; padding:11px 14px;
+    font-size:14px; outline:none;
+  }
+  .chat-bar button {
+    border:none; border-radius:14px; padding:0 16px;
+    background:linear-gradient(135deg,#4f8cff,#7c5cff);
+    color:#fff; font-weight:700; font-size:14px;
+  }
+
+  /* 设置/导入弹窗 */
+  .modal-mask {
+    position:fixed; inset:0; background:rgba(4,8,24,.78);
+    display:none; align-items:center; justify-content:center; z-index:50;
+    padding:20px;
+  }
+  .modal-mask.show { display:flex; }
+  .modal {
+    width:100%; max-width:420px; max-height:82vh; overflow:auto;
+    background:#172552; border:1px solid rgba(130,190,255,.3);
+    border-radius:20px; padding:18px; font-size:14px;
+  }
+  .modal h3 { margin:0 0 10px; font-size:17px; }
+  .modal p { margin:6px 0; font-size:12px; opacity:.8; line-height:1.5; }
+  .modal input[type="file"] { width:100%; margin:12px 0; color:#cfe3ff; }
+  .modal button {
+    width:100%; padding:12px; border:none; border-radius:14px; margin-top:10px;
+    background:linear-gradient(135deg,#4f8cff,#7c5cff); color:#fff; font-weight:700;
+  }
+  .top-tools {
+    position:absolute; top: calc(8px + env(safe-area-inset-top)); right:12px;
+    display:flex; gap:8px; z-index:20;
+  }
+  .tool-btn {
+    width:34px; height:34px; border-radius:50%; border:1px solid rgba(160,210,255,.35);
+    background:rgba(15,25,60,.65); color:#dcecff; font-size:16px;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="top-tools">
+    <button class="tool-btn" id="btnSettings" title="导入素材">⚙️</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat-row">
+      <span class="stat-label">🍚 饱食</span>
+      <div class="bar-bg"><div class="bar-fill fill-food" id="barFood"></div></div>
+      <span class="stat-num" id="numFood">80</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">💗 心情</span>
+      <div class="bar-bg"><div class="bar-fill fill-mood" id="barMood"></div></div>
+      <span class="stat-num" id="numMood">80</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">⚡ 精力</span>
+      <div class="bar-bg"><div class="bar-fill fill-energy" id="barEnergy"></div></div>
+      <span class="stat-num" id="numEnergy">80</span>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="bubble" id="bubble">主人，今天也请多指教呀~</div>
+    <div class="pet-wrap" id="petWrap">
+      <img class="pet-img" id="petImg" alt="鲸小仆">
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn" data-act="pet"><span class="ico">🤲</span>抚摸</button>
+    <button class="btn" data-act="feed"><span class="ico">🐟</span>喂食</button>
+    <button class="btn" data-act="play"><span class="ico">🎵</span>玩耍</button>
+    <button class="btn" data-act="sleep"><span class="ico">🌙</span>哄睡</button>
+    <button class="btn" data-act="poke"><span class="ico">👉</span>戳醒</button>
+  </div>
+
+  <div class="chat-bar">
+    <input id="chatInput" placeholder="和鲸小仆说句话..." maxlength="60">
+    <button id="chatSend">发送</button>
+  </div>
+</div>
+
+<!-- 素材导入弹窗 -->
+<div class="modal-mask" id="modalMask">
+  <div class="modal">
+    <h3>🐳 导入宠物立绘</h3>
+    <p>请一次性按顺序选择 <b>8张图</b>：<br>
+    1害羞 / 2开心 / 3无语 / 4受惊 / 5委屈 / 6大哭 / 7生闷气 / 8睡觉</p>
+    <p>图片会自动压缩并保存在本机，下次打开不用再选。</p>
+    <input type="file" id="filePicker" accept="image/*" multiple>
+    <button id="btnClearImgs">清空已保存图片</button>
+    <button id="btnCloseModal">完成 / 关闭</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const STORAGE_KEY = 'whale_maid_pet_v1';
+  const IMG_KEY = 'whale_maid_imgs_v1';
+
+  // 8种状态对应图片索引
+  const STATE = {
+    shy: 0,      // 图1 害羞
+    happy: 1,    // 图2 开心
+    speechless:2,// 图3 无语
+    shocked: 3,  // 图4 受惊
+    sad: 4,      // 图5 委屈
+    cry: 5,      // 图6 大哭
+    angry: 6,    // 图7 生闷气
+    sleep: 7     // 图8 睡觉
+  };
+
+  const DEFAULT_LINES = {
+    shy: ["呜哇…主人别一直盯着看啦…", "哼、才没有很开心呢…", "再摸的话…尾巴要翘起来了…"],
+    happy: ["最喜欢主人啦！", "嘿嘿，今天也元气满满~", "小鱼干！小鱼干！"],
+    speechless: ["……主人好无聊哦。", "……发呆中。", "……不理你了。"],
+    shocked: ["哇啊！吓我一跳！", "主、主人干嘛突然戳我！", "呜哇哇——"],
+    sad: ["肚子有点饿…", "主人是不是忘记我了…", "呜…好委屈…"],
+    cry: ["哇啊啊——要饿扁了啦——", "主人是坏蛋呜呜呜…", "不要不管我嘛…"],
+    angry: ["哼！哄不好的那种！", "坏主人！", "人家在睡觉啦！"],
+    sleep: ["Zzz…小鱼干…", "呼…呼…", "梦里也有大鲸鱼…"]
+  };
+
+  let pet = {
+    food: 82, mood: 82, energy: 82,
+    intimacy: 1, lastTs: Date.now(),
+    sleeping: false
+  };
+  let images = []; // dataURL x8
+  let currentState = 'shy';
+  let bubbleTimer = null;
+  let stateTimer = null;
+
+  const $ = id => document.getElementById(id);
+  const petImg = $('petImg');
+  const petWrap = $('petWrap');
+  const bubble = $('bubble');
+
+  // 占位图（未导入图片时显示）
+  function placeholderSVG(){
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300">
+      <circle cx="150" cy="150" r="130" fill="#27448c"/>
+      <text x="150" y="175" font-size="110" text-anchor="middle">🐳</text>
+    </svg>`;
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  function loadData(){
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      if (saved) {
+        pet = Object.assign(pet, saved);
+        // 离线衰减
+        const now = Date.now();
+        const hours = Math.max(0, (now - (pet.lastTs || now)) / 3600000);
+        if (hours > 0.02) {
+          pet.food = clamp(pet.food - hours * 4.2);
+          pet.mood = clamp(pet.mood - hours * 3.1);
+          if (pet.sleeping) {
+            pet.energy = clamp(pet.energy + hours * 10);
+            if (pet.energy >= 98) pet.sleeping = false;
+          } else {
+            pet.energy = clamp(pet.energy - hours * 2.5);
+          }
+        }
+        pet.lastTs = now;
+      }
+      const savedImgs = JSON.parse(localStorage.getItem(IMG_KEY) || 'null');
+      if (Array.isArray(savedImgs) && savedImgs.length) {
+        images = savedImgs;
+      }
+    } catch(e){ console.warn(e); }
+  }
+
+  function saveData(){
+    pet.lastTs = Date.now();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(pet));
+  }
+  function saveImgs(){
+    try {
+      localStorage.setItem(IMG_KEY, JSON.stringify(images));
+    } catch(e) {
+      showBubble("图片太大啦，请少选几张或换小图~");
+    }
+  }
+
+  function clamp(v){ return Math.max(0, Math.min(100, Math.round(v))); }
+
+  function updateBars(){
+    $('barFood').style.width = pet.food + '%';
+    $('barMood').style.width = pet.mood + '%';
+    $('barEnergy').style.width = pet.energy + '%';
+    $('numFood').textContent = pet.food;
+    $('numMood').textContent = pet.mood;
+    $('numEnergy').textContent = pet.energy;
+  }
+
+  function renderImage(){
+    const idx = STATE[currentState] ?? 0;
+    const src = images[idx] || images[0] || placeholderSVG();
+    petImg.src = src;
+    petWrap.classList.toggle('sleeping', currentState === 'sleep');
+  }
+
+  function showBubble(text, ms=2600){
+    bubble.textContent = text;
+    bubble.classList.add('show');
+    clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(()=>bubble.classList.remove('show'), ms);
+  }
+
+  function spawnParticle(symbol, count=3){
+    for(let i=0;i<count;i++){
+      const el = document.createElement('div');
+      el.className = 'particle';
+      el.textContent = symbol;
+      el.style.left = (35 + Math.random()*30) + '%';
+      el.style.top = (35 + Math.random()*20) + '%';
+      el.style.animationDelay = (i*0.12) + 's';
+      petWrap.appendChild(el);
+      setTimeout(()=>el.remove(), 1600);
+    }
+  }
+
+  function randomLine(state){
+    const arr = DEFAULT_LINES[state] || ["……"];
+    return arr[Math.floor(Math.random()*arr.length)];
+  }
+
+  function setState(state, line){
+    currentState = state;
+    renderImage();
+    if (line) showBubble(line);
+  }
+
+  // 自动状态判定
+  function evaluateAutoState(){
+    if (pet.sleeping) {
+      setState('sleep');
+      return;
+    }
+    if (pet.food < 15 || pet.mood < 15) {
+      setState('cry', randomLine('cry'));
+    } else if (pet.food < 35 || pet.mood < 35) {
+      setState('sad', randomLine('sad'));
+    } else if (pet.energy < 18) {
+      pet.sleeping = true;
+      setState('sleep', "好困…先睡一会儿…");
+    } else if (pet.mood > 85 && pet.food > 70) {
+      setState('happy');
+    } else if (Math.random() < 0.35) {
+      setState('speechless', randomLine('speechless'));
+    } else {
+      setState('shy');
+    }
+  }
+
+  // 互动行为
+  function action(type){
+    if (type === 'pet') {
+      if (pet.sleeping) {
+        pet.mood = clamp(pet.mood - 8);
+        setState('angry', "哼！人家在睡觉啦！");
+        spawnParticle('💢', 3);
+      } else {
+        pet.mood = clamp(pet.mood + 7);
+        pet.intimacy += 1;
+        setState('shy', randomLine('shy'));
+        spawnParticle('💗', 4);
+      }
+    }
+    else if (type === 'feed') {
+      if (pet.sleeping) {
+        setState('angry', "唔…不要在我睡觉时喂啦！");
+        spawnParticle('💢', 2);
+      } else {
+        pet.food = clamp(pet.food + 18);
+        pet.mood = clamp(pet.mood + 5);
+        pet.energy = clamp(pet.energy + 3);
+        setState('happy', "啊呜！小鱼干最好吃啦！");
+        spawnParticle('🐟', 3);
+        spawnParticle('✨', 2);
+      }
+    }
+    else if (type === 'play') {
+      if (pet.sleeping) {
+        setState('angry', "困死了…明天再玩嘛…");
+      } else if (pet.energy < 20) {
+        setState('sad', "没力气了…想睡觉…");
+      } else {
+        pet.mood = clamp(pet.mood + 14);
+        pet.energy = clamp(pet.energy - 12);
+        pet.food = clamp(pet.food - 5);
+        setState('happy', randomLine('happy'));
+        spawnParticle('🎵', 3);
+        spawnParticle('💙', 3);
+      }
+    }
+    else if (type === 'sleep') {
+      if (pet.sleeping) {
+        showBubble("已经在睡啦…Zzz");
+      } else {
+        pet.sleeping = true;
+        setState('sleep', "晚安主人…Zzz");
+        spawnParticle('💤', 3);
+      }
+    }
+    else if (type === 'poke') {
+      if (pet.sleeping) {
+        pet.sleeping = false;
+        pet.mood = clamp(pet.mood - 10);
+        setState('shocked', "哇啊！吓死我了！");
+        petWrap.classList.add('shake');
+        setTimeout(()=>petWrap.classList.remove('shake'), 500);
+        spawnParticle('❗', 2);
+      } else {
+        pet.mood = clamp(pet.mood - 5);
+        setState('shocked', randomLine('shocked'));
+        petWrap.classList.add('shake');
+        setTimeout(()=>petWrap.classList.remove('shake'), 500);
+        spawnParticle('💦', 2);
+      }
+    }
+    updateBars();
+    saveData();
+  }
+
+  // 聊天（内置规则 + 可选真实AI）
+  function replyChat(text){
+    const t = text.trim();
+    if (!t) return;
+    const lower = t.toLowerCase();
+    if (/饿|吃|饭|鱼/.test(t)) {
+      action('feed');
+      return;
+    }
+    if (/睡|晚安|困/.test(t)) {
+      action('sleep');
+      return;
+    }
+    if (/玩|开心|唱歌/.test(t)) {
+      action('play');
+      return;
+    }
+    if (/笨|坏|丑|讨厌/.test(t)) {
+      pet.mood = clamp(pet.mood - 12);
+      setState('cry', "呜…主人居然这么说我…");
+      spawnParticle('💧', 4);
+      updateBars(); saveData();
+      return;
+    }
+    if (/喜欢|爱|可爱|乖/.test(t)) {
+      pet.mood = clamp(pet.mood + 12);
+      setState('shy', "呜…人家、人家也最喜欢主人了…");
+      spawnParticle('💗', 5);
+      updateBars(); saveData();
+      return;
+    }
+    if (/在吗|你好|嗨|hi|hello/.test(lower)) {
+      setState('happy', "在的呀主人！叫我干嘛~");
+      spawnParticle('✨', 2);
+      return;
+    }
+    // 默认随机情绪回应
+    const pool = ['shy','happy','speechless'];
+    const st = pool[Math.floor(Math.random()*pool.length)];
+    setState(st, randomLine(st));
+  }
+
+  // 图片压缩
+  function compressImage(file, maxSize=480){
+    return new Promise((resolve, reject)=>{
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          let w = img.width, h = img.height;
+          const scale = Math.min(1, maxSize / Math.max(w, h));
+          w = Math.round(w * scale);
+          h = Math.round(h * scale);
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', 0.86));
+        };
+        img.onerror = reject;
+        img.src = e.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // 事件绑定
+  document.querySelectorAll('.btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>action(btn.dataset.act));
+  });
+
+  petWrap.addEventListener('click', ()=>{
+    action(pet.sleeping ? 'poke' : 'pet');
+  });
+
+  $('chatSend').addEventListener('click', ()=>{
+    const input = $('chatInput');
+    replyChat(input.value);
+    input.value = '';
+  });
+  $('chatInput').addEventListener('keydown', e=>{
+    if (e.key === 'Enter') {
+      replyChat(e.target.value);
+      e.target.value = '';
+    }
+  });
+
+  $('btnSettings').addEventListener('click', ()=>$('modalMask').classList.add('show'));
+  $('btnCloseModal').addEventListener('click', ()=>$('modalMask').classList.remove('show'));
+  $('btnClearImgs').addEventListener('click', ()=>{
+    images = [];
+    localStorage.removeItem(IMG_KEY);
+    renderImage();
+    showBubble("已清空立绘，重新选8张吧~");
+  });
+
+  $('filePicker').addEventListener('change', async e=>{
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    showBubble("正在压缩保存图片…");
+    try {
+      const compressed = [];
+      for (const f of files.slice(0, 8)) {
+        compressed.push(await compressImage(f));
+      }
+      // 如果不足8张，用第一张补齐
+      while (compressed.length < 8 && compressed.length > 0) {
+        compressed.push(compressed[compressed.length - 1]);
+      }
+      images = compressed;
+      saveImgs();
+      renderImage();
+      $('modalMask').classList.remove('show');
+      setState('happy', "新衣服穿好啦！谢谢主人！");
+      spawnParticle('✨', 4);
+    } catch(err) {
+      showBubble("图片读取失败，换几张试试~");
+    }
+  });
+
+  // 定时心跳
+  setInterval(()=>{
+    if (pet.sleeping) {
+      pet.energy = clamp(pet.energy + 1.2);
+      if (pet.energy >= 98) {
+        pet.sleeping = false;
+        setState('happy', "睡饱啦！主人早安~");
+        spawnParticle('✨', 3);
+      }
+    } else {
+      pet.food = clamp(pet.food - 0.12);
+      pet.mood = clamp(pet.mood - 0.08);
+      pet.energy = clamp(pet.energy - 0.06);
+    }
+    updateBars();
+    saveData();
+  }, 3000);
+
+  // 定时自动切换状态
+  stateTimer = setInterval(()=>{
+    if (pet.sleeping) return;
+    evaluateAutoState();
+  }, 9000);
+
+  // 初始化
+  loadData();
+  updateBars();
+  renderImage();
+  if (!images.length) {
+    setTimeout(()=>{
+      showBubble("主人，点右上角⚙️导入我的8张立绘吧~");
+    }, 600);
+  } else {
+    evaluateAutoState();
+  }
+  document.addEventListener('visibilitychange', ()=>{
+    if (!document.hidden) {
+      loadData();
+      updateBars();
+      renderImage();
+    } else {
+      saveData();
+    }
+  });
+})();
+</script>
+</body>
+</html>
